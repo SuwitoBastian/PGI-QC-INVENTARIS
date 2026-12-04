@@ -412,11 +412,22 @@ exports.getInventarisByBatch = (batchId) => {
     `).all(batchId);
 
 };
+exports.getQcNamesByBatch = (batchId) => {
+    return db.prepare(`
+        SELECT DISTINCT TRIM(qc_name) AS qc_name
+        FROM inventaris
+        WHERE batch_id = ?
+        AND TRIM(COALESCE(qc_name, '')) <> ''
+        ORDER BY TRIM(qc_name) COLLATE NOCASE ASC
+    `).all(batchId).map(row => row.qc_name);
+};
+
 exports.searchInventaris = (
     batchId,
     keyword,
     status,
-    jenis
+    jenis,
+    pic = ""
 ) => {
 
     let sql = `
@@ -480,6 +491,13 @@ if (jenis) {
 
     }
 }
+
+    if (pic) {
+        sql += `
+            AND TRIM(COALESCE(qc_name, '')) = TRIM(?)
+        `;
+        params.push(pic);
+    }
 
     sql += `
         ORDER BY no ASC

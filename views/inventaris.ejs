@@ -402,6 +402,17 @@ href="/css/app.css">
 
 </div>
 
+        <div class="toolbar-filter">
+            <select class="form-select" name="pic">
+                <option value="">Semua PIC</option>
+                <% (picOptions || []).forEach(namaPic => { %>
+                    <option value="<%= namaPic %>" <%= pic === namaPic ? "selected" : "" %>>
+                        <%= namaPic %>
+                    </option>
+                <% }) %>
+            </select>
+        </div>
+
         <!-- Tombol Filter -->
 <div class="toolbar-action">
 
@@ -435,6 +446,21 @@ href="/css/app.css">
     </div>
 
 </form>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 my-3">
+    <div class="small text-muted">
+        Cetak seluruh label berstatus DONE berdasarkan PIC yang dipilih.
+    </div>
+    <form method="POST" action="/inventaris/label/bulk" target="_blank" id="bulkLabelForm">
+        <input type="hidden" name="pic" value="<%= pic || '' %>">
+        <input type="hidden" name="keyword" value="<%= keyword || '' %>">
+        <input type="hidden" name="jenis" value="<%= jenis || '' %>">
+        <button type="submit" class="btn btn-success" <%= !pic || handoverLocked || (status && status !== "DONE") ? "disabled" : "" %>>
+            <i class="bi bi-printer-fill me-2"></i>
+            Cetak Semua Label DONE
+        </button>
+    </form>
+</div>
 
 <div class="inventory-table">
 

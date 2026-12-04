@@ -1939,7 +1939,6 @@ exports.detail = (req, res) => {
         // =================================================
         // Filter
         // =================================================
-
         const keyword =
             req.query.keyword || "";
 
@@ -1948,6 +1947,9 @@ exports.detail = (req, res) => {
 
         const jenis =
             req.query.jenis || "";
+
+        const pic =
+            req.query.pic || "";
 
 
         // =================================================
@@ -1967,6 +1969,14 @@ exports.detail = (req, res) => {
 
             );
 
+        const picOptions = [
+            ...new Set(
+                items
+                    .map(item => item.qc_name)
+                    .filter(Boolean)
+            )
+        ];
+
 
         // =================================================
         // Render
@@ -1983,6 +1993,10 @@ exports.detail = (req, res) => {
             status,
 
             jenis,
+
+            pic,
+            
+            picOptions,
 
             isHistory: true,
 

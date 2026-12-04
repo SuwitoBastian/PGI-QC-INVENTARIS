@@ -191,46 +191,8 @@ function formatQcDate(value) {
 // GENERATE LABEL
 // =====================================================
 
-exports.generateLabel = async (item) => {
-
-    ensureOutputDir();
-
-
-    // =================================================
-    // PDF
-    // =================================================
-
-    const pdfDoc =
-        await PDFDocument.create();
-
-    const page =
-        pdfDoc.addPage([
-            LABEL_WIDTH,
-            LABEL_HEIGHT
-        ]);
-
-
-    // =================================================
-    // FONT
-    // =================================================
-
-    const fontRegular =
-        await pdfDoc.embedFont(
-            StandardFonts.Helvetica
-        );
-
-    const fontBold =
-        await pdfDoc.embedFont(
-            StandardFonts.HelveticaBold
-        );
-
-    const black =
-        rgb(
-            0,
-            0,
-            0
-        );
-
+async function drawLabelPage(pdfDoc, item, fontRegular, fontBold, black) {
+    const page = pdfDoc.addPage([LABEL_WIDTH, LABEL_HEIGHT]);
 
     // =================================================
     // BORDER
@@ -772,38 +734,32 @@ exports.generateLabel = async (item) => {
 
 
     // =================================================
-    // SAVE PDF
-    // =================================================
 
-    const fileName =
-        `label_${item.id}_${Date.now()}.pdf`;
+}
 
-    const filePath =
-        path.join(
-            OUTPUT_DIR,
-            fileName
-        );
+async function generateLabels(items) {
+    if (!Array.isArray(items) || items.length === 0) {
+        throw new Error("Tidak ada data label untuk dicetak.");
+    }
 
-    const pdfBytes =
-        await pdfDoc.save();
+    ensureOutputDir();
+    const pdfDoc = await PDFDocument.create();
+    const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    const black = rgb(0, 0, 0);
 
-    fs.writeFileSync(
-        filePath,
-        pdfBytes
-    );
+    for (const item of items) {
+        await drawLabelPage(pdfDoc, item, fontRegular, fontBold, black);
+    }
 
-    console.log(
-        "✅ LABEL PDF BERHASIL:",
-        filePath
-    );
+    const fileName = `label_${items.length}_unit_${Date.now()}.pdf`;
+    const filePath = path.join(OUTPUT_DIR, fileName);
+    const pdfBytes = await pdfDoc.save();
+    fs.writeFileSync(filePath, pdfBytes);
 
-    return {
+    console.log(`✅ LABEL PDF BERHASIL: ${items.length} halaman - ${filePath}`);
+    return { filePath, relativePath: `/uploads/labels/${fileName}` };
+}
 
-        filePath,
-
-        relativePath:
-            `/uploads/labels/${fileName}`
-
-    };
-
-};
+exports.generateLabels = generateLabels;
+exports.generateLabel = async (item) => generateLabels([item]);

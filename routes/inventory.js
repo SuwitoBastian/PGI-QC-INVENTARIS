@@ -7,10 +7,16 @@ const inventoryController = require("../controllers/inventoryController");
 // Daftar Inventaris
 router.get("/", inventoryController.index);
 
-// Cetak Label QC
+// Cetak Label QC satuan
 router.get(
     "/:id/label",
     inventoryController.printLabel
+);
+
+// Cetak Label QC massal
+router.post(
+    "/label/bulk",
+    inventoryController.printBulkLabels
 );
 
 // Detail Inventaris

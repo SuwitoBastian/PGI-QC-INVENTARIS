@@ -43,12 +43,15 @@ exports.index = (req, res) => {
     const keyword = req.query.keyword || "";
     const status = req.query.status || "";
     const jenis = req.query.jenis || "";
+    const pic = req.query.pic || "";
+    const picOptions = inventoryService.getQcNamesByBatch(batch.id);
 
     const items = inventoryService.searchInventaris(
         batch.id,
         keyword,
         status,
-        jenis
+        jenis,
+        pic
     );
 
     // ==========================================
@@ -74,6 +77,8 @@ exports.index = (req, res) => {
         keyword,
         status,
         jenis,
+        pic,
+        picOptions,
 
         isHistory: false,
 
@@ -283,6 +288,79 @@ exports.printLabel = async (req, res) => {
 
     }
 
+};
+
+
+// ===========================
+// Cetak Label QC Massal (DONE)
+// ===========================
+
+exports.printBulkLabels = async (req, res) => {
+    try {
+        const company = getCompany(req);
+
+        if (!isValidCompany(company)) {
+            return res.status(403).send("Company tidak valid.");
+        }
+
+        const batch = inventoryService.getActiveBatch(company);
+        if (!batch) {
+            return res.status(404).send("Batch aktif tidak ditemukan.");
+        }
+
+        const pic = String(req.body.pic || "").trim();
+        const keyword = String(req.body.keyword || "").trim();
+        const jenis = String(req.body.jenis || "").trim();
+
+        if (!pic) {
+            return res.status(400).send("Pilih Nama PIC terlebih dahulu.");
+        }
+
+        // Ambil seluruh hasil filter dari database (tidak terbatas pagination DataTables).
+        const items = inventoryService.searchInventaris(
+            batch.id,
+            keyword,
+            "DONE",
+            jenis,
+            pic
+        );
+
+        if (!items.length) {
+            return res.status(404).send("Tidak ada inventaris DONE untuk PIC yang dipilih.");
+        }
+
+        // Validasi setiap item agar satu data QC yang tidak lengkap tidak menghasilkan label kosong.
+        const incomplete = items.filter(item =>
+            !item.qc_name ||
+            !item.ssd ||
+            !item.ssd_health ||
+            !item.bh
+        );
+
+        if (incomplete.length) {
+            const refs = incomplete
+                .map(item => item.nf || item.imei || `ID ${item.id}`)
+                .join(", ");
+            return res.status(400).send(
+                `Ada ${incomplete.length} data DONE yang detail QC-nya belum lengkap: ${refs}. Lengkapi data tersebut sebelum cetak massal.`
+            );
+        }
+
+        // Pastikan semua data masih berada pada company dan batch aktif yang sama.
+        if (items.some(item => item.company !== company || item.batch_id !== batch.id || item.status !== "DONE")) {
+            return res.status(403).send("Data label tidak sesuai dengan company atau batch aktif.");
+        }
+
+        const result = await labelPdfService.generateLabels(items);
+
+        res.setHeader("Content-Type", "application/pdf");
+        res.setHeader("Content-Disposition", `inline; filename="label_done_${batch.batch_code}_${Date.now()}.pdf"`);
+        return res.sendFile(result.filePath);
+
+    } catch (error) {
+        console.error("❌ printBulkLabels error:", error);
+        return res.status(500).send("Gagal membuat PDF label massal.");
+    }
 };
 
 
