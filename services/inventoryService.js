@@ -1,4 +1,14 @@
 const db = require("../config/database");
+// Menganggap tanda strip dan placeholder sebagai identitas kosong
+function normalizeIdentifier(value) {
+    const val = String(value ?? "").trim();
+
+    if (["", "-", "—", "–", "N/A", "NA", "NULL"].includes(val.toUpperCase())) {
+        return "";
+    }
+
+    return val;
+}
 
 /**
  * Membuat Batch Baru
@@ -75,20 +85,25 @@ exports.insertInventaris = (items) => {
 
         for (const item of rows) {
 
+            // Nilai asli untuk disimpan ke database
             const nf = String(item.nf || "").trim();
             const imei = String(item.imei || "").trim();
+
+            // Nilai khusus untuk pemeriksaan duplikat
+            const nfKey = normalizeIdentifier(nf);
+            const imeiKey = normalizeIdentifier(imei);
 
             // ==========================================
             // CEK DUPLIKAT DALAM FILE EXCEL YANG SAMA
             // ==========================================
 
             const duplicateNF =
-                nf !== "" &&
-                seenNF.has(nf);
+                nfKey !== "" &&
+                seenNF.has(nfKey);
 
             const duplicateIMEI =
-                imei !== "" &&
-                seenIMEI.has(imei);
+                imeiKey !== "" &&
+                seenIMEI.has(imeiKey);
 
             if (duplicateNF || duplicateIMEI) {
                 duplicate++;
@@ -101,8 +116,8 @@ exports.insertInventaris = (items) => {
 
             const exist = exports.findNFInBatch(
                 item.batch_id,
-                nf,
-                imei
+                nfKey,
+                imeiKey
             );
 
             if (exist) {
@@ -131,12 +146,12 @@ exports.insertInventaris = (items) => {
             );
 
             // Catat identitas yang sudah berhasil masuk.
-            if (nf !== "") {
-                seenNF.add(nf);
+            if (nfKey !== "") {
+                seenNF.add(nfKey);
             }
 
-            if (imei !== "") {
-                seenIMEI.add(imei);
+            if (imeiKey !== "") {
+                seenIMEI.add(imeiKey);
             }
 
             inserted++;
@@ -796,14 +811,19 @@ exports.insertInventarisAppend = (batchId, items) => {
 
     const insertMany = db.transaction((rows) => {
         for (const item of rows) {
+            // Nilai asli untuk disimpan
             const nf = String(item.nf || "").trim();
             const imei = String(item.imei || "").trim();
+
+            // Nilai untuk pengecekan duplikat
+            const nfKey = normalizeIdentifier(nf);
+            const imeiKey = normalizeIdentifier(imei);
 
             // Periksa identitas yang sudah ada di batch.
             const exist = exports.findNFInBatch(
                 batchId,
-                nf,
-                imei
+                nfKey,
+                imeiKey
             );
 
             if (exist) {
