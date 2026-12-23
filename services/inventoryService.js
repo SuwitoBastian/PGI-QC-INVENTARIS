@@ -1016,6 +1016,47 @@ exports.resetQC = (id) => {
     `).run(id);
 
 };
+
+
+/**
+ * Bulk DONE khusus Handphone dan Tablet.
+ * Hanya mengubah PENDING dalam batch ACTIVE milik company terkait.
+ */
+exports.bulkDoneMobileTablet = (batchId, company) => {
+    const run = db.transaction(() => {
+        const batch = db.prepare(`
+            SELECT id, company, status, batch_code
+            FROM batch
+            WHERE id = ?
+              AND company = ?
+              AND status = 'ACTIVE'
+        `).get(batchId, company);
+
+        if (!batch) {
+            throw new Error("Batch aktif tidak ditemukan atau akses ditolak.");
+        }
+
+        const result = db.prepare(`
+            UPDATE inventaris
+            SET
+                status = 'DONE',
+                last_qc = datetime('now', 'localtime'),
+                updated_at = CURRENT_TIMESTAMP
+            WHERE batch_id = ?
+              AND company = ?
+              AND status = 'PENDING'
+              AND LOWER(TRIM(COALESCE(jenis, ''))) IN ('handphone', 'tablet')
+        `).run(batchId, company);
+
+        return {
+            batch,
+            updated: result.changes
+        };
+    });
+
+    return run();
+};
+
 // ==========================================
 // GET HANDOVER SUMMARY BY BATCH
 // ==========================================

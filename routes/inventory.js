@@ -13,6 +13,12 @@ router.get(
     inventoryController.printLabel
 );
 
+router.post(
+    "/bulk-done",
+    inventoryController.bulkDoneMobileTablet
+);
+
+
 // Cetak Label QC massal
 router.post(
     "/label/bulk",

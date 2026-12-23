@@ -13,4 +13,11 @@ router.get(
     exportController.exportBatch
 );
 
+
+router.get(
+    "/history",
+    exportController.exportHistory
+);
+
+
 module.exports = router;

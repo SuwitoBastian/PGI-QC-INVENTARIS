@@ -197,6 +197,49 @@ function formatJenis(jenis){
 
     return labels[value] || jenis || "-";
 }
+
+function formatTanggal(value) {
+    if (value === null || value === undefined || value === "") {
+        return "-";
+    }
+
+    const text = String(value).trim();
+
+    // Serial date Excel
+    const number = Number(text);
+
+    if (Number.isFinite(number) && number > 0) {
+        const date = new Date(
+            Date.UTC(1899, 11, 30) + Math.round(number * 86400000)
+        );
+
+        return formatTanggal(date.toISOString().slice(0, 10));
+    }
+
+    // Format YYYY-MM-DD atau YYYY-MM-DD HH:mm:ss
+    const isoMatch = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+
+    if (isoMatch) {
+        const date = new Date(
+            Date.UTC(
+                Number(isoMatch[1]),
+                Number(isoMatch[2]) - 1,
+                Number(isoMatch[3])
+            )
+        );
+
+        return date.toLocaleDateString("id-ID", {
+            timeZone: "UTC",
+            day: "2-digit",
+            month: "long",
+            year: "numeric"
+        });
+    }
+
+    // Jika sudah berupa tanggal Indonesia
+    return text;
+}
+
 function fillData(sheet, items){
 
     let rowNumber = 10;
@@ -207,11 +250,11 @@ function fillData(sheet, items){
 
         row.values = [
 
-            item.no || "",
+            rowNumber - 9,
 
-            item.tanggal_masuk || "-",
+            formatTanggal(item.tanggal_masuk),
 
-            item.last_qc || "-",
+            formatTanggal(item.last_qc),
 
             formatJenis(item.jenis),
 
@@ -604,6 +647,240 @@ exports.exportBatch = async (batchId, company, res) => {
 
     const fileName =
         `QC_INV_${batch.batch_code}.xlsx`;
+
+    res.setHeader(
+        "Content-Type",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    );
+
+    res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="${fileName}"`
+    );
+
+    await workbook.xlsx.write(res);
+
+    res.end();
+
+};
+
+
+exports.exportHistory = async (
+    scope,
+    month,
+    company,
+    jenis,
+    status,
+    res
+) => {
+
+    // ======================================
+    // VALIDASI SCOPE
+    // ======================================
+
+    if (!["month", "all"].includes(scope)) {
+        throw new Error("Scope export tidak valid.");
+    }
+
+    const conditions = [
+        "b.company = ?",
+        "b.status = 'FINISHED'"
+    ];
+
+    const params = [company];
+
+    // ======================================
+    // FILTER BULAN
+    // ======================================
+
+    if (scope === "month") {
+        conditions.push("substr(b.closed_at, 1, 7) = ?");
+        params.push(month);
+    }
+
+    // ======================================
+    // FILTER JENIS
+    // ======================================
+
+    if (jenis) {
+
+        const jenisValue = String(jenis)
+            .trim()
+            .toLowerCase();
+
+        if (jenisValue === "laptop") {
+            conditions.push(
+                "lower(trim(i.jenis)) LIKE 'laptop%'"
+            );
+        } else if (jenisValue === "pc all in one") {
+            conditions.push(
+                "lower(trim(i.jenis)) = ?"
+            );
+            params.push("pc all in one");
+        } else if (
+            jenisValue === "handphone" ||
+            jenisValue === "tablet"
+        ) {
+            conditions.push(
+                "lower(trim(i.jenis)) = ?"
+            );
+            params.push(jenisValue);
+        } else {
+            throw new Error("Filter jenis tidak valid.");
+        }
+    }
+
+    // ======================================
+    // FILTER STATUS
+    // ======================================
+
+    if (status) {
+
+        const statusValue = String(status)
+            .trim()
+            .toUpperCase();
+
+        if (!["DONE", "PENDING", "REJECT"].includes(statusValue)) {
+            throw new Error("Filter status tidak valid.");
+        }
+
+        conditions.push("upper(i.status) = ?");
+        params.push(statusValue);
+    }
+
+    // ======================================
+    // AMBIL DATA INVENTARIS
+    // ======================================
+
+    const items = db.prepare(`
+        SELECT
+            i.*,
+            b.closed_at AS batch_closed_at
+        FROM inventaris i
+        INNER JOIN batch b
+            ON b.id = i.batch_id
+        WHERE ${conditions.join(" AND ")}
+        ORDER BY
+            i.tanggal_masuk ASC,
+            i.no ASC
+    `).all(...params);
+
+    if (!items.length) {
+        const error = new Error(
+            "Tidak ada data inventaris untuk filter yang dipilih."
+        );
+        error.statusCode = 404;
+        throw error;
+    }
+
+    // ======================================
+    // PISAHKAN LAPTOP & HANDPHONE
+    // ======================================
+
+    const laptops = items.filter(item => {
+
+        const value = String(item.jenis || "")
+            .trim()
+            .toLowerCase();
+
+        return value.startsWith("laptop")
+            || value === "pc all in one";
+
+    });
+
+    const handphones = items.filter(item => {
+
+        const value = String(item.jenis || "")
+            .trim()
+            .toLowerCase();
+
+        return value === "handphone"
+            || value === "tablet";
+
+    });
+
+    // ======================================
+    // INFORMASI HEADER
+    // ======================================
+
+    const batchInfo = {
+        batch_name: scope === "all"
+            ? "Semua Periode"
+            : `Periode ${month}`
+    };
+
+    // ======================================
+    // WORKBOOK
+    // ======================================
+
+    const workbook = new ExcelJS.Workbook();
+
+    workbook.creator = "Monitoring QC Inventaris";
+    workbook.created = new Date();
+    workbook.modified = new Date();
+
+    workbook.company =
+        company === "PGI"
+            ? "Pusat Gadai Indonesia"
+            : "Pusat Emas Indonesia";
+
+    workbook.subject = "Laporan Hasil QC Inventaris";
+    workbook.title = "QC Inventaris";
+    workbook.category = "QC";
+
+    // ======================================
+    // SHEET LAPTOP
+    // ======================================
+
+    const sheetLaptop = workbook.addWorksheet("Laptop");
+
+    createReportHeader(
+        sheetLaptop,
+        batchInfo,
+        company,
+        "Laptop",
+        laptops
+    );
+
+    styleReportHeader(sheetLaptop);
+    createTableHeader(sheetLaptop);
+    styleTableHeader(sheetLaptop);
+    fillData(sheetLaptop, laptops);
+    autoWidth(sheetLaptop);
+    autoFilter(sheetLaptop);
+
+    // ======================================
+    // SHEET HANDPHONE
+    // ======================================
+
+    const sheetHandphone = workbook.addWorksheet("Handphone");
+
+    createReportHeader(
+        sheetHandphone,
+        batchInfo,
+        company,
+        "Handphone",
+        handphones
+    );
+
+    styleReportHeader(sheetHandphone);
+    createTableHeader(sheetHandphone);
+    styleTableHeader(sheetHandphone);
+    fillData(sheetHandphone, handphones);
+    autoWidth(sheetHandphone);
+    autoFilter(sheetHandphone);
+
+    // ======================================
+    // NAMA FILE
+    // ======================================
+
+    const fileName = scope === "all"
+        ? `QC_INV_${company}_SEMUA_PERIODE.xlsx`
+        : `QC_INV_${company}_${month}.xlsx`;
+
+    // ======================================
+    // RESPONSE
+    // ======================================
 
     res.setHeader(
         "Content-Type",

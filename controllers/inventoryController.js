@@ -760,3 +760,71 @@ exports.editQC = (req, res) => {
     );
 
 };
+
+exports.bulkDoneMobileTablet = (req, res) => {
+    try {
+        const company = getCompany(req);
+
+        if (!isValidCompany(company)) {
+            return res.status(403).json({
+                success: false,
+                message: "Company tidak valid."
+            });
+        }
+
+        const batch = inventoryService.getActiveBatch(company);
+
+        if (!batch) {
+            return res.status(404).json({
+                success: false,
+                message: "Batch aktif tidak ditemukan."
+            });
+        }
+
+        // Pastikan tanda terima GA → IT sudah disetujui.
+        if (!handoverService.isGaToItApproved(batch.id)) {
+            return res.status(403).json({
+                success: false,
+                message: "Bulk DONE tidak dapat dilakukan sebelum handover GA ke IT disetujui."
+            });
+        }
+
+        const result = inventoryService.bulkDoneMobileTablet(
+            batch.id,
+            company
+        );
+
+        if (result.updated > 0) {
+            try {
+                activityService.createActivity({
+                    company,
+                    type: "QC_BULK_DONE",
+                    title: "Bulk QC Selesai",
+                    message:
+                        `${result.updated} inventaris Handphone/Tablet ` +
+                        `pada batch ${result.batch.batch_code} ` +
+                        `diubah dari PENDING menjadi DONE.`,
+                    reference_id: result.batch.id
+                });
+            } catch (activityError) {
+                console.error("Gagal membuat activity log Bulk DONE:", activityError);
+            }
+        }
+
+        return res.json({
+            success: true,
+            updated: result.updated,
+            message: result.updated > 0
+                ? `${result.updated} data Handphone/Tablet berhasil ditandai DONE.`
+                : "Tidak ada data PENDING Handphone/Tablet pada batch ini."
+        });
+
+    } catch (error) {
+        console.error("bulkDoneMobileTablet error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Gagal melakukan Bulk DONE."
+        });
+    }
+};

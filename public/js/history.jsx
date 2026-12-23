@@ -2056,6 +2056,27 @@ function HistoryApp() {
     const [toast, setToast] =
         useState(null);
 
+    
+const [exportScope, setExportScope] =
+    useState("month");
+
+const [exportMonth, setExportMonth] =
+    useState(() => {
+        const now = new Date();
+
+        return [
+            now.getFullYear(),
+            String(now.getMonth() + 1).padStart(2, "0")
+        ].join("-");
+    });
+
+const [exportJenis, setExportJenis] =
+    useState("");
+
+const [exportStatus, setExportStatus] =
+    useState("");
+
+
 
     // ==========================================
     // GLOBAL SEARCH
@@ -2107,6 +2128,22 @@ function HistoryApp() {
             (currentPage - 1) * pageSize,
             currentPage * pageSize
         );
+
+    // ==========================================
+// EXPORT HISTORY URL
+// ==========================================
+
+const historyExportUrl =
+    `/export/history?scope=${encodeURIComponent(exportScope)}` +
+    (exportScope === "month"
+        ? `&month=${encodeURIComponent(exportMonth)}`
+        : "") +
+    (exportJenis
+        ? `&jenis=${encodeURIComponent(exportJenis)}`
+        : "") +
+    (exportStatus
+        ? `&status=${encodeURIComponent(exportStatus)}`
+        : "");
 
 
     // ==========================================
@@ -2659,6 +2696,117 @@ const approveItToGa = async (
                     </a>
 
                 </header>
+
+                {/* EXPORT RIWAYAT INVENTARIS */}
+
+<section
+    style={{
+        background: "#fff",
+        border: "1px solid #e5e7eb",
+        borderRadius: "12px",
+        padding: "18px",
+        marginBottom: "20px"
+    }}
+>
+    <div style={{ marginBottom: "14px" }}>
+        <h3 style={{
+            fontSize: "16px",
+            fontWeight: 700,
+            marginBottom: "4px"
+        }}>
+            <i className="bi bi-file-earmark-excel me-2"></i>
+            Tarik Data Excel
+        </h3>
+
+        <p style={{
+            color: "#6b7280",
+            fontSize: "13px",
+            margin: 0
+        }}>
+            Export data inventaris dari batch yang sudah selesai diproses.
+        </p>
+    </div>
+
+    <div style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+        gap: "12px",
+        alignItems: "end"
+    }}>
+        <div>
+            <label className="form-label">Periode Data</label>
+            <select
+                className="form-select"
+                value={exportScope}
+                onChange={e => setExportScope(e.target.value)}
+            >
+                <option value="month">Per Bulan</option>
+                <option value="all">Semua Periode</option>
+            </select>
+        </div>
+
+        {exportScope === "month" && (
+            <div>
+                <label className="form-label">Pilih Bulan</label>
+                <input
+                    type="month"
+                    className="form-control"
+                    value={exportMonth}
+                    onChange={e => setExportMonth(e.target.value)}
+                />
+            </div>
+        )}
+
+        <div>
+            <label className="form-label">Jenis Inventaris</label>
+            <select
+                className="form-select"
+                value={exportJenis}
+                onChange={e => setExportJenis(e.target.value)}
+            >
+                <option value="">Semua Jenis</option>
+                <option value="Laptop">Laptop</option>
+                <option value="PC All in One">PC All in One</option>
+                <option value="Handphone">Handphone</option>
+                <option value="Tablet">Tablet</option>
+            </select>
+        </div>
+
+        <div>
+            <label className="form-label">Status QC</label>
+            <select
+                className="form-select"
+                value={exportStatus}
+                onChange={e => setExportStatus(e.target.value)}
+            >
+                <option value="">Semua Status</option>
+                <option value="DONE">DONE</option>
+                <option value="PENDING">PENDING</option>
+                <option value="REJECT">REJECT</option>
+            </select>
+        </div>
+
+        <div>
+            <a
+                href={historyExportUrl}
+                className="btn btn-success w-100"
+                style={{ whiteSpace: "nowrap" }}
+            >
+                <i className="bi bi-download me-2"></i>
+                Download Excel
+            </a>
+        </div>
+    </div>
+
+    <small style={{
+        display: "block",
+        color: "#6b7280",
+        marginTop: "12px"
+    }}>
+        Perusahaan mengikuti pilihan PGI/PEI yang sedang aktif.
+        Export hanya mengambil batch yang sudah selesai.
+    </small>
+</section>
 
 
                 {/* GLOBAL SEARCH */}
