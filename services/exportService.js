@@ -240,6 +240,72 @@ function formatTanggal(value) {
     return text;
 }
 
+function parseTanggalUrut(value) {
+    if (value === null || value === undefined || value === "") {
+        return null;
+    }
+
+    // Jika berupa Date
+    if (value instanceof Date) {
+        return value.getTime();
+    }
+
+    const text = String(value).trim();
+
+    // Excel serial date
+    if (/^\d+(\.\d+)?$/.test(text)) {
+        const number = Number(text);
+
+        if (number > 0) {
+            return Date.UTC(1899, 11, 30) +
+                Math.round(number * 86400000);
+        }
+    }
+
+    // Format ISO: YYYY-MM-DD
+    const iso = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+
+    if (iso) {
+        return Date.UTC(
+            Number(iso[1]),
+            Number(iso[2]) - 1,
+            Number(iso[3])
+        );
+    }
+
+    // Format tanggal Indonesia: DD NamaBulan YYYY
+    const bulan = {
+        januari: 0,
+        februari: 1,
+        maret: 2,
+        april: 3,
+        mei: 4,
+        juni: 5,
+        juli: 6,
+        agustus: 7,
+        september: 8,
+        oktober: 9,
+        november: 10,
+        desember: 11
+    };
+
+    const indonesia = text.match(
+        /^(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})$/i
+    );
+
+    if (indonesia) {
+        const day = Number(indonesia[1]);
+        const month = bulan[indonesia[2].toLowerCase()];
+        const year = Number(indonesia[3]);
+
+        if (month !== undefined) {
+            return Date.UTC(year, month, day);
+        }
+    }
+
+    return null;
+}
+
 function fillData(sheet, items){
 
     let rowNumber = 10;
@@ -760,10 +826,25 @@ exports.exportHistory = async (
         INNER JOIN batch b
             ON b.id = i.batch_id
         WHERE ${conditions.join(" AND ")}
-        ORDER BY
-            i.tanggal_masuk ASC,
-            i.no ASC
+        ORDER BY i.no ASC
     `).all(...params);
+
+    // Urutkan berdasarkan tanggal masuk tertua ke terbaru
+items.sort((a, b) => {
+    const dateA = parseTanggalUrut(a.tanggal_masuk);
+    const dateB = parseTanggalUrut(b.tanggal_masuk);
+
+    // Tanggal kosong atau tidak valid diletakkan paling bawah
+    if (dateA === null && dateB === null) return 0;
+    if (dateA === null) return 1;
+    if (dateB === null) return -1;
+
+    return dateA - dateB ||
+        String(a.batch_closed_at || "").localeCompare(
+            String(b.batch_closed_at || "")
+        ) ||
+        Number(a.no || 0) - Number(b.no || 0);
+});
 
     if (!items.length) {
         const error = new Error(
