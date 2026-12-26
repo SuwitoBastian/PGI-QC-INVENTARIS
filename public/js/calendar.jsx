@@ -48,12 +48,82 @@ const DAY_NAMES = [
     "Min"
 ];
 
-const HOLIDAYS_2026 = {"2026-01-01":"Tahun Baru 2026 Masehi","2026-01-16":"Isra Mikraj Nabi Muhammad SAW","2026-02-16":"Cuti Bersama Tahun Baru Imlek 2577 Kongzili","2026-02-17":"Tahun Baru Imlek 2577 Kongzili","2026-03-18":"Cuti Bersama Hari Suci Nyepi","2026-03-19":"Hari Suci Nyepi","2026-03-20":"Cuti Bersama Idulfitri 1447 H","2026-03-21":"Idulfitri 1447 H","2026-03-22":"Idulfitri 1447 H","2026-03-23":"Cuti Bersama Idulfitri 1447 H","2026-03-24":"Cuti Bersama Idulfitri 1447 H","2026-04-03":"Wafat Yesus Kristus","2026-04-05":"Kebangkitan Yesus Kristus (Paskah)","2026-05-01":"Hari Buruh Internasional","2026-05-14":"Kenaikan Yesus Kristus","2026-05-15":"Cuti Bersama Kenaikan Yesus Kristus","2026-05-27":"Iduladha 1447 H","2026-05-28":"Cuti Bersama Iduladha 1447 H","2026-05-31":"Hari Raya Waisak 2570 BE","2026-06-01":"Hari Lahir Pancasila","2026-06-16":"1 Muharam Tahun Baru Islam 1448 H","2026-08-17":"Proklamasi Kemerdekaan Republik Indonesia","2026-08-25":"Maulid Nabi Muhammad SAW","2026-12-24":"Cuti Bersama Kelahiran Yesus Kristus","2026-12-25":"Kelahiran Yesus Kristus"};
-function getTodayKey(){return getDateKey(new Date());}
-function isPastDate(k){return k<getTodayKey();}
-function isSunday(d){return d.getDay()===0;}
-function getHolidayName(d,k){return isSunday(d)?(HOLIDAYS_2026[k]||"Hari Minggu"):(HOLIDAYS_2026[k]||"");}
-function isHoliday(d,k){return isSunday(d)||Boolean(HOLIDAYS_2026[k]);}
+// ==========================================
+// DATA HARI LIBUR DARI BACKEND
+// ==========================================
+
+const HOLIDAYS_CONFIG = CALENDAR_CONFIG.holidays || {};
+
+const HOLIDAYS_BY_DATE = {};
+
+Object.entries(HOLIDAYS_CONFIG).forEach(([year, categories]) => {
+    const national = categories?.national || {};
+    const collectiveLeave = categories?.collectiveLeave || {};
+
+    Object.entries(national).forEach(([date, name]) => {
+        HOLIDAYS_BY_DATE[date] = {
+            name,
+            type: "NASIONAL"
+        };
+    });
+
+    Object.entries(collectiveLeave).forEach(([date, name]) => {
+        HOLIDAYS_BY_DATE[date] = {
+            name,
+            type: "CUTI BERSAMA"
+        };
+    });
+});
+
+function getTodayKey() {
+    return getDateKey(new Date());
+}
+
+function getDateDaysAgo(days) {
+    const date = new Date();
+    date.setDate(date.getDate() - days);
+    return getDateKey(date);
+}
+
+function isPastDate(k) {
+    return k < getTodayKey();
+}
+
+function getDaysBack(dateKey) {
+    const today = Date.parse(`${getTodayKey()}T00:00:00Z`);
+    const selected = Date.parse(`${dateKey}T00:00:00Z`);
+
+    return Math.floor((today - selected) / 86400000);
+}
+
+function canSelectPastDate(dateKey, isIT) {
+    if (!isPastDate(dateKey)) return true;
+
+    return isIT && getDaysBack(dateKey) <= 7;
+}
+
+function isSunday(d) {
+    return d.getDay() === 0;
+}
+
+function getHolidayInfo(date, dateKey) {
+    if (isSunday(date)) {
+        return {
+            name: "Hari Minggu",
+            type: "MINGGU"
+        };
+    }
+
+    return HOLIDAYS_BY_DATE[dateKey] || null;
+}
+
+function getHolidayName(date, dateKey) {
+    return getHolidayInfo(date, dateKey)?.name || "";
+}
+
+function isHoliday(date, dateKey) {
+    return Boolean(getHolidayInfo(date, dateKey));
+}
 
 function formatDate(dateString) {
     if (!dateString) return "-";
@@ -75,6 +145,8 @@ function getMonthString(date) {
 }
 
 function getDateKey(date) {
+    if (!date) return "";
+
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, "0");
     const day = String(date.getDate()).padStart(2, "0");
@@ -85,52 +157,21 @@ function getDateKey(date) {
 function getCalendarDays(year, month) {
     const firstDay = new Date(year, month, 1);
 
+    // Senin = 0, Selasa = 1, ..., Minggu = 6
     let startDay = firstDay.getDay();
-
-    // Ubah Minggu = 0 menjadi Senin = 0
     startDay = startDay === 0 ? 6 : startDay - 1;
 
     const daysInMonth = new Date(year, month + 1, 0).getDate();
 
-    const previousMonthDays = [];
+    // Kotak kosong untuk menjaga posisi hari sesuai kalender
+    const days = Array(startDay).fill(null);
 
-    for (let i = startDay - 1; i >= 0; i--) {
-        previousMonthDays.push(
-            new Date(year, month, -i)
-        );
-    }
-
-    const currentMonthDays = [];
-
+    // Hanya tanggal pada bulan yang sedang dipilih
     for (let day = 1; day <= daysInMonth; day++) {
-        currentMonthDays.push(
-            new Date(year, month, day)
-        );
+        days.push(new Date(year, month, day));
     }
 
-    const totalCells = 42;
-
-    const nextMonthDays = [];
-
-    const currentLength =
-        previousMonthDays.length +
-        currentMonthDays.length;
-
-    for (
-        let i = 1;
-        currentLength + nextMonthDays.length < totalCells;
-        i++
-    ) {
-        nextMonthDays.push(
-            new Date(year, month + 1, i)
-        );
-    }
-
-    return [
-        ...previousMonthDays,
-        ...currentMonthDays,
-        ...nextMonthDays
-    ];
+    return days;
 }
 
 function SidebarLink({
@@ -409,11 +450,15 @@ function Summary({
     );
 }
 
-function CalendarCell({ date, currentMonth, bookings, onClick }) {
+function CalendarCell({ date, currentMonth, bookings, onClick, isIT }) {
+    if (!date) {
+    return <div className="calendar-cell empty"></div>;
+}
     const dateKey = getDateKey(date);
     const isCurrentMonth = date.getMonth() === currentMonth;
     const isToday = getDateKey(new Date()) === dateKey;
     const isPast = isPastDate(dateKey);
+    const canSelectDate = canSelectPastDate(dateKey, isIT);
     const holidayName = getHolidayName(date, dateKey);
     const holiday = isHoliday(date, dateKey);
     const dayBookings = bookings.filter(item => item.booking_date === dateKey);
@@ -421,7 +466,7 @@ function CalendarCell({ date, currentMonth, bookings, onClick }) {
     item => item.status === "REJECTED"
     );
     return (
-        <div className={["calendar-cell",!isCurrentMonth?"other-month":"",isToday?"today":"",isPast?"past-date":"",holiday?"holiday":"",isSunday(date)?"sunday":"",dayBookings.length>0?"has-booking":""].join(" ")} onClick={() => { if (!isPast || dayBookings.length>0) onClick(dateKey); }} title={isPast?"Tanggal sudah lewat":holidayName}>
+        <div className={["calendar-cell",!isCurrentMonth?"other-month":"",isToday?"today":"",isPast?"past-date":"",holiday?"holiday":"",isSunday(date)?"sunday":"",dayBookings.length>0?"has-booking":""].join(" ")} onClick={() => { if (canSelectDate || dayBookings.length > 0) onClick(dateKey); }} title={isPast?"Tanggal sudah lewat":holidayName}>
             <div className="calendar-date-number">{date.getDate()}</div>
             {holidayName && <div className="calendar-holiday-label">{holidayName}</div>}
             <div className="calendar-events">
@@ -473,10 +518,16 @@ function Calendar({
     onDateClick,
     onPrevious,
     onNext,
-    onToday
+    onToday,
+    isIT
 }) {
-    const year = currentDate.getFullYear();
-    const month = currentDate.getMonth();
+    const safeCurrentDate =
+        currentDate instanceof Date && !isNaN(currentDate.getTime())
+            ? currentDate
+            : new Date();
+
+    const year = safeCurrentDate.getFullYear();
+    const month = safeCurrentDate.getMonth();
 
     const days = useMemo(
         () => getCalendarDays(year, month),
@@ -576,13 +627,18 @@ function Calendar({
                     </div>
                 ))}
 
-                {days.map(date => (
+                {days.map((date, index) => (
                     <CalendarCell
-                        key={getDateKey(date)}
+                        key={
+                            date
+                                ? getDateKey(date)
+                                : `empty-${year}-${month}-${index}`
+                        }
                         date={date}
                         currentMonth={month}
                         bookings={bookings}
                         onClick={onDateClick}
+                        isIT={isIT}
                     />
                 ))}
 
@@ -604,6 +660,25 @@ function BookingModal({
     if (!open) return null;
 
     const isEdit = mode === "edit";
+
+    const userRole = String(CALENDAR_CONFIG.role || "")
+    .trim()
+    .toUpperCase();
+
+    const isIT = userRole === "IT";
+
+    const selectedDateObj = form.booking_date
+        ? new Date(`${form.booking_date}T00:00:00`)
+        : null;
+
+    const selectedHoliday = selectedDateObj
+        ? getHolidayInfo(selectedDateObj, form.booking_date)
+        : null;
+
+    const showUrgentFields =
+        isIT &&
+        selectedHoliday &&
+        selectedHoliday.type !== "MINGGU";
 
     const assetCount =
         Number(form.asset_count);
@@ -713,7 +788,7 @@ function BookingModal({
 
                                 <input
                                     type="date"
-                                    min={getTodayKey()}
+                                    min={isIT ? getDateDaysAgo(7) : getTodayKey()}
                                     value={form.booking_date}
                                     onChange={(e) =>
                                         updateField(
@@ -837,6 +912,66 @@ function BookingModal({
                             </div>
 
                         </div>
+
+                        {showUrgentFields && (
+                            <div className="form-group">
+                                <div className="urgent-booking-box">
+
+                                    <div className="urgent-booking-header">
+                                        <label className="urgent-checkbox-label">
+                                            <input
+                                                className="urgent-checkbox"
+                                                type="checkbox"
+                                                checked={Boolean(form.is_urgent)}
+                                                onChange={(e) => {
+                                                    updateField(
+                                                        "is_urgent",
+                                                        e.target.checked
+                                                    );
+
+                                                    if (!e.target.checked) {
+                                                        updateField("urgent_reason", "");
+                                                    }
+                                                }}
+                                            />
+
+                                            <span>Booking URGENT</span>
+                                        </label>
+
+                                        <span className="urgent-holiday-badge">
+                                            <i className="bi bi-calendar-event"></i>
+                                            {selectedHoliday.type}
+                                        </span>
+                                    </div>
+
+                                    <div className="urgent-holiday-info">
+                                        {selectedHoliday.name}. Booking hanya dapat dilakukan untuk kebutuhan mendesak.
+                                    </div>
+
+                                    {form.is_urgent && (
+                                        <div className="urgent-reason-group">
+                                            <label>Alasan Urgent</label>
+
+                                            <textarea
+                                                className="urgent-reason-input"
+                                                value={form.urgent_reason || ""}
+                                                onChange={(e) =>
+                                                    updateField(
+                                                        "urgent_reason",
+                                                        e.target.value
+                                                    )
+                                                }
+                                                placeholder="Jelaskan alasan booking harus dilakukan pada hari libur..."
+                                                rows={2}
+                                                required
+                                            />
+                                        </div>
+                                    )}
+
+                                </div>
+                            </div>
+                        )}
+
 
 
                         <div className="form-row">
@@ -2695,19 +2830,12 @@ function CalendarApp() {
     const initialCompany =
         CALENDAR_CONFIG.company || "PGI";
 
-    const currentUser =
-    window.__CURRENT_USER__ || {};
+    const userRole = String(CALENDAR_CONFIG.role || "")
+        .trim()
+        .toUpperCase();
 
-    const userRole =
-        String(currentUser.role || "")
-            .trim()
-            .toUpperCase();
-
-    const isIT =
-        userRole === "IT";
-
-    const isGA =
-        userRole === "GA";
+    const isIT = userRole === "IT";
+    const isGA = userRole === "GA";
 
     const [company, setCompany] =
         useState(initialCompany);
@@ -2782,23 +2910,18 @@ function CalendarApp() {
                 initialCompany === "ALL"
                     ? "PGI"
                     : initialCompany,
-
             booking_date:
                 getDateKey(new Date()),
-
             asset_type: "",
-
             asset_count: 0,
-
             requester: "",
-
             location: "HO Jl. Panjang Arteri",
-
             notes: "",
-
-            status: "WAITING_APPROVAL"
+            status: "WAITING_APPROVAL",
+            is_urgent: false,
+            urgent_reason: ""
         });
-
+        
     const monthString =
         getMonthString(currentDate);
 
@@ -2888,18 +3011,40 @@ function CalendarApp() {
         const selectedDate = date || getDateKey(new Date());
         const selectedDateObj = new Date(`${selectedDate}T00:00:00`);
 
-        if (isPastDate(selectedDate)) {
+        if (
+            isPastDate(selectedDate) &&
+            (!isIT || getDaysBack(selectedDate) > 7)
+        ) {
             showToast(
-                "Tanggal yang sudah lewat tidak dapat digunakan untuk booking.",
+                !isIT
+                    ? "Booking tanggal lampau hanya diperbolehkan untuk Staff IT."
+                    : "Booking backdate maksimal 7 hari ke belakang.",
                 "warning",
                 "Tanggal Tidak Tersedia"
             );
             return;
         }
 
-        if (isHoliday(selectedDateObj, selectedDate)) {
+        const holidayInfo = getHolidayInfo(
+            selectedDateObj,
+            selectedDate
+        );
+
+        // MINGGU: DILARANG UNTUK SEMUA ROLE
+        if (holidayInfo?.type === "MINGGU") {
             showToast(
-                `Tanggal ${formatDate(selectedDate)} tidak dapat dibooking karena merupakan hari libur/tanggal merah.`,
+                "Booking tidak diperbolehkan pada hari Minggu.",
+                "warning",
+                "Hari Tidak Tersedia"
+            );
+            return;
+        }
+
+        // HARI LIBUR NASIONAL / CUTI BERSAMA:
+        // HANYA IT YANG BOLEH MELANJUTKAN
+        if (holidayInfo && !isIT) {
+            showToast(
+                `Tanggal ${formatDate(selectedDate)} merupakan ${holidayInfo.type}: ${holidayInfo.name}. Hanya Staff IT yang dapat melakukan booking urgent.`,
                 "warning",
                 "Tanggal Merah"
             );
@@ -2914,20 +3059,15 @@ function CalendarApp() {
                     ? "PGI"
                     : company,
 
-            booking_date:
-                selectedDate,
-
+            booking_date: selectedDate,
             asset_type: "",
-
             asset_count: 0,
-
             requester: "",
-
             location: "HO Jl. Panjang Arteri",
-
             notes: "",
-
-            status: "WAITING_APPROVAL"
+            status: "WAITING_APPROVAL",
+            is_urgent: false,
+            urgent_reason: ""
         });
 
         setFormOpen(true);
@@ -2955,6 +3095,8 @@ function CalendarApp() {
             requester: booking.requester || "",
             location: "HO Jl. Panjang Arteri",
             notes: booking.notes || "",
+            is_urgent: Boolean(booking.is_urgent),
+            urgent_reason: booking.urgent_reason || ""
         });
 
         setEditingId(booking.id);
@@ -2975,14 +3117,50 @@ function CalendarApp() {
             const isEdit =
                 formMode === "edit";
 
-            if (isPastDate(form.booking_date)) {
-                throw new Error("Tidak dapat membuat atau menyimpan booking pada tanggal yang sudah lewat.");
-            }
+        if (
+            isPastDate(form.booking_date) &&
+            (!isIT || getDaysBack(form.booking_date) > 7)
+        ) {
+            throw new Error(
+                !isIT
+                    ? "Booking tanggal lampau hanya diperbolehkan untuk Staff IT."
+                    : "Booking backdate maksimal 7 hari ke belakang."
+            );
+        }
 
             const bookingDateObj = new Date(`${form.booking_date}T00:00:00`);
 
-            if (isHoliday(bookingDateObj, form.booking_date)) {
-                throw new Error("Tidak dapat membuat atau menyimpan booking pada hari libur/tanggal merah.");
+            const holidayInfo = getHolidayInfo(
+                bookingDateObj,
+                form.booking_date
+            );
+
+            // MINGGU DITOLAK UNTUK SEMUA ROLE
+            if (holidayInfo?.type === "MINGGU") {
+                throw new Error(
+                    "Booking tidak diperbolehkan pada hari Minggu."
+                );
+            }
+
+            // HARI LIBUR NASIONAL / CUTI BERSAMA
+            if (holidayInfo) {
+                if (!isIT) {
+                    throw new Error(
+                        "Hanya Staff IT yang dapat melakukan booking pada hari libur nasional atau cuti bersama."
+                    );
+                }
+
+                if (!form.is_urgent) {
+                    throw new Error(
+                        "Booking pada hari libur wajib ditandai sebagai URGENT."
+                    );
+                }
+
+                if (!String(form.urgent_reason || "").trim()) {
+                    throw new Error(
+                        "Alasan booking URGENT wajib diisi."
+                    );
+                }
             }
 
             const url = isEdit
@@ -3220,7 +3398,8 @@ function CalendarApp() {
             isHoliday(
                 new Date(`${dateKey}T00:00:00`),
                 dateKey
-            )
+            ) &&
+            !isIT
         ) {
             showToast(
                 `Tanggal ${formatDate(dateKey)} tidak dapat dibooking karena merupakan hari libur/tanggal merah.`,
@@ -3295,6 +3474,7 @@ function CalendarApp() {
                         onPrevious={goPreviousMonth}
                         onNext={goNextMonth}
                         onToday={goToday}
+                        isIT={isIT}
                     />
 
                     <UpcomingBookings

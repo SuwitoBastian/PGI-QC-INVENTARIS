@@ -2,6 +2,37 @@ const calendarService = require("../services/calendarService");
 const activityService = require("../services/activityService");
 const excelService = require("../services/excelService");
 
+const holidayService = require("../services/holidayService");
+
+function getBookingActor(req) {
+    const user = req.user || req.session?.user || {};
+
+    return {
+        id: Number(user.id) || null,
+
+        role: String(user.role || "").trim().toUpperCase(),
+
+        name: String(
+            user.display_name ||
+            user.username ||
+            user.name ||
+            "Unknown"
+        ).trim()
+    };
+}
+
+function checkBookingDate(req, bookingDate, urgent, reason) {
+    const actor = getBookingActor(req);
+
+    return holidayService.validateBookingDate(
+        bookingDate,
+        actor.role,
+        urgent,
+        reason
+    );
+}
+
+
 
 // ==================================================
 // COMPANY ACCESS CONTROL
@@ -170,7 +201,9 @@ exports.create = (req, res) => {
             requester,
             location,
             notes,
-            status
+            status,
+            is_urgent,
+            urgent_reason
         } = req.body;
 
 
@@ -212,6 +245,41 @@ exports.create = (req, res) => {
             });
 
         }
+
+        // ==============================
+        // VALIDASI HARI MINGGU & LIBUR
+        // ==============================
+
+        const urgentFlag = [
+            true,
+            1,
+            "1",
+            "true",
+            "on"
+        ].includes(
+            typeof is_urgent === "string"
+                ? is_urgent.trim().toLowerCase()
+                : is_urgent
+        );
+
+        const urgentReason =
+            String(urgent_reason || "").trim();
+
+        const dateValidation = checkBookingDate(
+            req,
+            booking_date,
+            urgentFlag,
+            urgentReason
+        );
+
+        if (!dateValidation.allowed) {
+            return res.status(400).json({
+                success: false,
+                message: dateValidation.message
+            });
+        }
+
+        const actor = getBookingActor(req);
 
 
         // ==============================
@@ -298,7 +366,16 @@ exports.create = (req, res) => {
                     notes || null,
 
                 status:
-                    bookingStatus
+                    bookingStatus,
+
+                is_urgent:
+                    urgentFlag,
+
+                urgent_reason:
+                    urgentFlag ? urgentReason : null,
+
+                created_by:
+                    actor.id
 
             });
 
@@ -380,7 +457,13 @@ exports.create = (req, res) => {
                     `${booking.company} melakukan booking ` +
                     `${booking.asset_type || "asset"} sebanyak ` +
                     `${booking.asset_count || 0} unit ` +
-                    `untuk tanggal ${booking.booking_date}.`,
+                    `untuk tanggal ${booking.booking_date}. ` +
+                    `Dibuat oleh: ${actor.name}.` +
+                    (
+                        urgentFlag
+                            ? ` Booking URGENT. Alasan: ${urgentReason}.`
+                            : ""
+                    ),
 
                 reference_id:
                     booking.id
@@ -557,6 +640,21 @@ exports.update = (req, res) => {
 
             });
 
+        }
+
+        // VALIDASI HARI MINGGU & LIBUR SAAT EDIT
+        const dateValidation = checkBookingDate(
+            req,
+            booking_date,
+            Boolean(existing.is_urgent),
+            String(existing.urgent_reason || "").trim()
+        );
+
+        if (!dateValidation.allowed) {
+            return res.status(400).json({
+                success: false,
+                message: dateValidation.message
+            });
         }
 
 

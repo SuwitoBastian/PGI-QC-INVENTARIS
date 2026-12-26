@@ -1863,3 +1863,110 @@ body[data-theme="dark"] .booking-batch-text span {
     text-decoration-color: #667085 !important;
 }
 
+
+/* =========================================
+   BOOKING URGENT - COMPACT UI
+   ========================================= */
+
+.urgent-booking-box {
+    padding: 11px 13px;
+    border: 1px solid #f0c36d;
+    border-radius: 8px;
+    background: #fffaf0;
+}
+
+.urgent-booking-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.urgent-checkbox-label {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 8px;
+    margin: 0 !important;
+    color: #344054 !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    cursor: pointer;
+}
+
+.urgent-checkbox {
+    appearance: auto !important;
+    -webkit-appearance: checkbox !important;
+    width: 15px !important;
+    height: 15px !important;
+    min-width: 15px;
+    margin: 0 !important;
+    padding: 0 !important;
+    cursor: pointer;
+    accent-color: #d97706;
+}
+
+.urgent-holiday-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    border-radius: 5px;
+    background: #fff0cf;
+    color: #946200;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.urgent-holiday-info {
+    margin-top: 7px;
+    color: #856404;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.urgent-reason-group {
+    margin-top: 11px;
+    padding-top: 10px;
+    border-top: 1px solid #f0dfbd;
+}
+
+.urgent-reason-group label {
+    display: block;
+    margin-bottom: 5px;
+    color: #344054;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.urgent-reason-input {
+    display: block;
+    width: 100%;
+    min-height: 58px;
+    padding: 8px 10px;
+    border: 1px solid #e2d4b8;
+    border-radius: 6px;
+    background: #fff;
+    color: #344054;
+    font-family: inherit;
+    font-size: 12px;
+    resize: vertical;
+}
+
+.urgent-reason-input:focus {
+    outline: none;
+    border-color: #e0a437;
+    box-shadow: 0 0 0 2px rgba(224, 164, 55, .12);
+}
+
+@media (max-width: 480px) {
+    .urgent-booking-header {
+        align-items: flex-start;
+    }
+
+    .urgent-holiday-badge {
+        font-size: 9px;
+    }
+}
+
+

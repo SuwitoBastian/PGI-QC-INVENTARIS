@@ -202,6 +202,7 @@ function getAssetLimit(assetType) {
 // CREATE BOOKING
 // ==================================================
 
+
 function createBooking(data) {
 
     // ==============================
@@ -212,9 +213,7 @@ function createBooking(data) {
         booking_date: data.booking_date
     });
 
-
     if (conflict.length > 0) {
-
         return {
             success: false,
             conflict: true,
@@ -222,7 +221,6 @@ function createBooking(data) {
                 `Tanggal ${data.booking_date} sudah memiliki booking aktif.`,
             existingBookings: conflict
         };
-
     }
 
     // ==============================
@@ -232,31 +230,26 @@ function createBooking(data) {
     const assetCount = Number(data.asset_count);
 
     if (!Number.isInteger(assetCount) || assetCount < 1) {
-
         return {
             success: false,
             message:
                 "Jumlah aset harus diisi minimal 1."
         };
-
     }
 
-    const maxAsset =
-        getAssetLimit(data.asset_type);
+    const maxAsset = getAssetLimit(data.asset_type);
 
     if (assetCount > maxAsset) {
-
         return {
             success: false,
             limitReached: true,
             message:
                 `Jumlah aset untuk ${data.asset_type || "jenis aset ini"} maksimal ${maxAsset} aset.`
         };
-
     }
 
     // ==============================
-    // INSERT
+    // INSERT BOOKING
     // ==============================
 
     const stmt = db.prepare(`
@@ -268,53 +261,42 @@ function createBooking(data) {
             requester,
             location,
             notes,
-            status
+            status,
+            is_urgent,
+            urgent_reason,
+            created_by
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
-
     const result = stmt.run(
-
         data.company,
-
         data.booking_date,
-
         data.asset_type || null,
-
-        Number(data.asset_count) || 0,
-
+        assetCount,
         data.requester || null,
-
         data.location || null,
-
         data.notes || null,
-
-        "WAITING_APPROVAL"
-
+        "WAITING_APPROVAL",
+        data.is_urgent ? 1 : 0,
+        data.urgent_reason || null,
+        data.created_by || null
     );
-
 
     // ==============================
     // AMBIL DATA BOOKING LENGKAP
     // ==============================
 
-    const booking =
-        getBookingById(result.lastInsertRowid);
-
+    const booking = getBookingById(result.lastInsertRowid);
 
     // ==============================
     // RETURN
     // ==============================
 
     return {
-
         success: true,
-
         id: result.lastInsertRowid,
-
         ...booking
-
     };
 
 }

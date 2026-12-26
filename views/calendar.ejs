@@ -86,7 +86,9 @@
 
         window.__CALENDAR_DATA__ = <%- JSON.stringify({
             company: company || "PGI",
-            currentPage: currentPage || "calendar"
+            currentPage: currentPage || "calendar",
+            role: role || "",
+            holidays: holidays || {}
         }) %>;
 
 

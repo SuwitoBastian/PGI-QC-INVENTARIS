@@ -226,6 +226,27 @@ CREATE TABLE IF NOT EXISTS calendar_booking (
 );
 `).run();
 
+// ==================================================
+// MIGRATION CALENDAR BOOKING - URGENT IT
+// ==================================================
+
+addColumnIfNotExists(
+    "calendar_booking",
+    "is_urgent",
+    "INTEGER NOT NULL DEFAULT 0"
+);
+
+addColumnIfNotExists(
+    "calendar_booking",
+    "urgent_reason",
+    "TEXT"
+);
+
+addColumnIfNotExists(
+    "calendar_booking",
+    "created_by",
+    "INTEGER"
+);
 
 // =====================
 // INDEX CALENDAR BOOKING
