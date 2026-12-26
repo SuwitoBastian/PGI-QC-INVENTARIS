@@ -129,13 +129,14 @@ function getUpcomingBookings(
     limit = 5,
     today = null
 ) {
-
     const activeCompany =
         String(company || "").trim().toUpperCase();
 
     const date =
         today ||
-        new Date().toISOString().slice(0, 10);
+        new Date().toLocaleDateString("en-CA", {
+            timeZone: "Asia/Jakarta"
+        });
 
     let sql = `
         SELECT
@@ -146,21 +147,25 @@ function getUpcomingBookings(
         FROM calendar_booking cb
         LEFT JOIN batch b
             ON b.booking_id = cb.id
-        WHERE cb.booking_date >= ?
-        AND cb.status = 'APPROVED'
+        WHERE cb.status = 'APPROVED'
+        AND (
+            cb.booking_date >= ?
+            OR (
+                cb.booking_date < ?
+                AND cb.excel_path IS NOT NULL
+                AND TRIM(cb.excel_path) != ''
+            )
+        )
         AND (b.status IS NULL OR b.status != 'FINISHED')
     `;
 
-    const params = [date];
+    const params = [date, date];
 
     if (activeCompany && activeCompany !== "ALL") {
-
         sql += `
             AND cb.company = ?
         `;
-
         params.push(activeCompany);
-
     }
 
     sql += `
